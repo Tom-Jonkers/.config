@@ -1,0 +1,24 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
+  "modules": [
+    "title",
+    "break",
+    "break",
+    "break",
+    "break",
+    "os",
+    "host",
+    "kernel",
+    "uptime",
+    "break",
+    "break",
+    "packages",
+    "disk",
+    "break",
+    "break",
+    "break",
+    "break",
+    "colors",
+    "break"
+  ]
+}

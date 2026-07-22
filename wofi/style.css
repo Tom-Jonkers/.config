@@ -1,0 +1,96 @@
+/* Main window */
+window {
+  margin: 0;
+  border: 1px solid #FFFFFF80;
+  border-radius: 15px;
+  background-color: rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(255, 255, 255, .05);
+  font-family: "JetBrainsMonoNl Nerd Font";
+  font-size: 14px;
+}
+
+/* Search input */
+#input {
+  margin: 8px;
+  border: 1px solid rgba(255, 255, 255, .05);
+  border-radius: 15px;
+  padding: 10px 16px;
+  background-color: transparent;
+  color: #ffffff;
+  outline: none;
+}
+
+#input:focus {
+  border: 1px solid rgba(255, 255, 255, .05);
+  box-shadow: none;
+}
+
+/* Scrollable list */
+#scroll {
+  margin: 4px;
+}
+
+/* Each entry */
+#entry {
+  padding: 8px 12px;
+  border-radius: 15px;
+  color: #ffffff;
+  border: 1px none transparent;
+  margin: 5px
+}
+
+#entry:selected {
+  padding: 6px 11px;
+  background-color: rgba(0, 0, 0, 0.05);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, .05);
+  border-radius: 15px;
+  outline: none;
+}
+
+/* App name text */
+#text {
+  color: inherit;
+}
+
+#img {
+  margin: 0 8px 0 0;
+  border-radius: 6px;
+}
+
+scrolledwindow overshoot {
+    background: none;
+}
+
+scrolledwindow undershoot {
+    background: none;
+}
+
+scrollbar {
+    background: transparent;
+    border: none;
+    min-width: 4px;
+    max-width: 4px;
+}
+
+scrollbar slider {
+    background-color: rgba(255, 255, 255, 0.2);
+    min-width: 4px;
+    max-width: 4px;
+    border: none;
+    border-radius: 99px;
+}
+
+scrollbar slider:hover,
+scrollbar slider:active {
+    background-color: rgba(255, 255, 255, 0.3);
+    min-width: 4px;
+    max-width: 4px;
+    border: none;
+}
+
+scrollbar trough {
+    background: transparent;
+    min-width: 4px;
+    max-width: 4px;
+}
