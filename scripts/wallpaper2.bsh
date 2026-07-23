@@ -1,0 +1,291 @@
+#!/bin/bash
+
+DIR="/home/tom/wallpapers"
+
+SELECTION=$(for file in "$DIR"/*; do
+    [[ -f "$file" ]] || continue 
+    filename=$(basename "$file")
+    echo -en "${filename}\0icon\x1f${file}\n"
+done | rofi -dmenu -i \
+    -show-icons \
+    -theme-str '
+        * {
+            background-color: transparent;
+        }
+        window { 
+            width: 1100px; 
+            background-color: #00000001;
+            border: 1px; 
+            border-color: #ffffff0d;
+            border-radius: 15px;
+            padding: 15px;
+        }
+        mainbox { border: 0px; padding: 0px; }
+        inputbar { enabled: false; }
+        listview { 
+            columns: 4; 
+            lines: 3; 
+            spacing: 15px; 
+            border: 0px; 
+            scrollbar: false;
+            fixed-height: true;
+        }
+        element { 
+            orientation: vertical; 
+            padding: 0px; 
+            border: 0px;
+            border-radius: 15px;
+            clip-to-parent: true;
+            background-color: transparent;
+            height: 140px;
+            children: [ element-icon ]; 
+        }
+        element normal.normal, element alternate.normal {
+            background-color: transparent;
+        }
+        element selected.normal {
+            background-color: #0000000d; 
+            border: 1px;
+            border-color: #ffffff20;     
+            border-radius: 15px;
+        }
+        element-icon { 
+            size: 250px; 
+            horizontal-align: 0.5; 
+            vertical-align: 0.5;
+        }
+    ')
+
+[[ -z "$SELECTION" ]] && exit
+
+FULL_PATH="$DIR/$SELECTION"
+
+hyprctl hyprpaper unload all
+hyprctl hyprpaper preload $FULL_PATH
+hyprctl hyprpaper wallpaper DP-3,$FULL_PATH
+hyprctl hyprpaper wallpaper DP-4,$FULL_PATH
+hyprctl hyprpaper wallpaper HDMI-A-2,$FULL_PATH
+
+echo "
+    wallpaper {
+        monitor = DP-3
+        path = $FULL_PATH
+        fit_mode = cover
+    }
+
+    wallpaper {
+        monitor = DP-4
+        path = $FULL_PATH
+        fit_mode = cover
+    }
+
+    wallpaper {
+        monitor = HDMI-A-2
+        path = $FULL_PATH
+        fit_mode = cover
+    }
+
+    splash = false
+    ipc = on
+" > /home/tom/.config/hypr/hyprpaper.conf
+
+echo "
+background {
+    path = $FULL_PATH
+    color = rgba(0, 0, 0, 0.2)
+    blur_passes = 2
+}
+
+input-field {
+    monitor = DP-4
+    size = 200, 30
+    outline_thickness = 1
+    dots_center = true
+    outer_color = rgba(255, 255, 255, .05)
+    inner_color = rgba(0, 0, 0, 0.05)
+    font_color = rgb(255, 255, 255)
+    font_family = JetBrainsMonoNL Nerd Font Mono
+}
+
+label {
+    monitor = DP-4
+    text = \$TIME
+    font_size = 64
+    font_family = JetBrainsMonoNL Nerd Font Mono
+    position = 0, 80
+    halign = center
+    valign = center
+}
+" > /home/tom/.config/hypr/hyprlock.conf
+
+# Get BOTH colors: RAW_HEX for Govee and SAT_HEX for peripherals
+read -r RAW_HEX SAT_HEX < <(ffmpeg -i "$FULL_PATH" -frames:v 1 \
+  -vf "thumbnail,scale=100:100" -f rawvideo -pix_fmt rgb24 - 2>/dev/null | python3 -c "
+import sys, colorsys
+import numpy as np
+from sklearn.cluster import KMeans
+raw = sys.stdin.buffer.read()
+pixels = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3).astype(float)
+km = KMeans(n_clusters=10, n_init=10, random_state=0).fit(pixels)
+centers = km.cluster_centers_
+counts = np.bincount(km.labels_)
+total = len(pixels)
+hsv = [colorsys.rgb_to_hsv(*(c/255.0 for c in center)) for center in centers]
+scores = []
+for i, (center, count, (h, s, v)) in enumerate(zip(centers, counts, hsv)):
+    if v < 0.2:
+        scores.append(0); continue
+    if s < 0.12:
+        scores.append(0); continue
+    if v < 0.35 and s < 0.4:
+        scores.append(0); continue
+    if (0.50 <= h <= 0.72) and v < 0.65:
+        scores.append(0); continue
+    freq = count / total
+    freq_score = freq * (1 - freq)
+    is_warm = (h <= 0.18 or h >= 0.85)
+    warmth = 2.0 if is_warm else 0.7
+    other_mask = np.arange(len(centers)) != i
+    other_centers = centers[other_mask]
+    other_counts = counts[other_mask]
+    weighted_other = np.average(other_centers, axis=0, weights=other_counts)
+    contrast = np.linalg.norm(center - weighted_other) / 441.0
+    whiteness = (1 - s) * v
+    white_penalty = 1.0 - (whiteness * 0.8)
+    score = (s ** 2) * (v ** 0.5) * (contrast ** 1.2) * (freq_score ** 0.4) * warmth * white_penalty
+    scores.append(score)
+best = centers[np.argmax(scores)].astype(int)
+raw_hex = '{:02x}{:02x}{:02x}'.format(*best)
+h, s, v = colorsys.rgb_to_hsv(*(c/255.0 for c in best))
+r2, g2, b2 = colorsys.hsv_to_rgb(h, min(1.0, s + 0.25), min(1.0, v + 0.05))
+sat_hex = '{:02x}{:02x}{:02x}'.format(int(r2*255), int(g2*255), int(b2*255))
+print(f'{raw_hex} {sat_hex}')
+")
+
+echo "Govee (Raw): $RAW_HEX | Peripherals (Sat): $SAT_HEX"
+
+# 1. Use the SATURATED color for Razer and Glorious (as it was before)
+razer-cli -e static -c $SAT_HEX
+gloriousctl --set-effect single --set-colors $SAT_HEX
+
+# 2. Use the REGULAR color for Govee
+HEX=$RAW_HEX; \
+R=$((16#${HEX:0:2})); G=$((16#${HEX:2:2})); B=$((16#${HEX:4:2})); \
+echo "{\"msg\":{\"cmd\":\"colorwc\",\"data\":{\"color\":{\"r\":$R,\"g\":$G,\"b\":$B},\"colorTemInKelvin\":0}}}" | socat - UDP4-DATAGRAM:192.168.50.120:4003
+
+wal -i "$FULL_PATH"
+
+# 3. Read generated colors from Pywal cache
+WAL_COLORS="/home/tom/.cache/wal/colors"
+
+# Parse Pywal Background (color0)
+WAL_BG_HEX=$(sed -n '1p' "$WAL_COLORS" | sed 's/#//')
+WAL_BG_R=$((16#${WAL_BG_HEX:0:2}))
+WAL_BG_G=$((16#${WAL_BG_HEX:2:2}))
+WAL_BG_B=$((16#${WAL_BG_HEX:4:2}))
+
+# Parse Pywal Accent (color5)
+WAL_ACC_HEX=$(sed -n '6p' "$WAL_COLORS" | sed 's/#//')
+WAL_ACC_R_RAW=$((16#${WAL_ACC_HEX:0:2}))
+WAL_ACC_G_RAW=$((16#${WAL_ACC_HEX:2:2}))
+WAL_ACC_B_RAW=$((16#${WAL_ACC_HEX:4:2}))
+
+# Darken the accent color by 40% (multiply by 60 and divide by 100)
+WAL_ACC_R=$(( WAL_ACC_R_RAW * 60 / 100 ))
+WAL_ACC_G=$(( WAL_ACC_G_RAW * 60 / 100 ))
+WAL_ACC_B=$(( WAL_ACC_B_RAW * 60 / 100 ))
+
+# Parse Pywal Text (color7)
+WAL_TXT_HEX=$(sed -n '8p' "$WAL_COLORS" | sed 's/#//')
+WAL_TXT_R=$((16#${WAL_TXT_HEX:0:2}))
+WAL_TXT_G=$((16#${WAL_TXT_HEX:2:2}))
+WAL_TXT_B=$((16#${WAL_TXT_HEX:4:2}))
+
+# Write out the complete Vesktop CSS theme
+echo "/**
+ * @name BasicBackground
+ * @description Allows you to use a Background Image without greatly altering the basic Layout of Discord
+ * @author DevilBro
+ * @version 1.0.5
+ * @authorId 278543574059057154
+ * @invite Jx3TjNS
+ * @donate https://www.paypal.me/MircoWittrien
+ * @patreon https://www.patreon.com/MircoWittrien
+ * @website https://mwittrien.github.io/
+ * @source https://github.com/mwittrien/BetterDiscordAddons/tree/master/Themes/BasicBackground/
+ * @updateUrl https://mwittrien.github.io/BetterDiscordAddons/Themes/BasicBackground/BasicBackground.theme.css
+ * * @var text                transparencycolor_s     \"Transparency Color: [default] = 0, 0, 0\"       0, 0, 0
+ * @var range               transparencyalpha_s     \"Transparency Alpha: [default] = 0.15\"          [0.15, 0, 1, 0.05]
+ * @var text                bordercolor_s           \"Border Color: [default] = 0, 0, 0\"         0, 0, 0
+ * @var range               messagetransparency_s       \"Messages: [default] = 0.5, 0 = No Boxes\"       [0.5, 0, 1, 0.05]
+ * @var range               guildchanneltransparency_s  \"Guilds/Channels: [default] = 0.15\"         [0.15, 0, 1, 0.05]
+ * @var range               chatinputtransparency_s     \"Chat Input: [default] = 0\"             [0, 0, 1, 0.05]
+ * @var range               memberlisttransparency_s    \"Memberlist: [default] = 0\"             [0, 0, 1, 0.05]
+ * @var text                accentcolor_s           \"Accent Color: [default] = 88, 101, 242\"        $WAL_ACC_R, $WAL_ACC_G, $WAL_ACC_B
+ * @var checkbox            settingsicons_s         \"User Settings Icons\"                   1
+ * @var text                font_s              \"General Font\"                      \"gg sans\", \"Noto Sans\"
+ * @var text                textshadow_s            \"Text Shadow: [default] = rgba(0, 0, 0, 0)\"     rgba(0, 0, 0, 0)
+ * @var text                background_s            \"Background: Can be an Image/Color/Gradient\"        url(https://mwittrien.github.io/BetterDiscordAddons/Themes/BasicBackground/_res/background.jpg)
+ * @var select              backgroundposition_s        \"Background Position\"                   [\"center*\", \"top\", \"right\", \"bottom\", \"left\"]
+ * @var select              backgroundsize_s        \"Background Size\"                   [\"cover*\", \"contain\", \"auto\"]
+ * @var range               backgroundblur_s        \"Background Blur\"                   [0, 0, 100, 1]
+ * @var text                popout_s            \"Popups BG: Can be an Image/Color/Gradient\"     var(--background)
+ * @var select              popoutposition_s        \"Popups BG Position\"                    [\"center*\", \"top\", \"right\", \"bottom\", \"left\"]
+ * @var select              popoutsize_s            \"Popups BG Size\"                    [\"cover*\", \"contain\", \"auto\"]
+ * @var range               popoutblur_s            \"Popups BG Blur\"                    [0, 0, 100, 1]
+ * @var text                backdrop_s          \"Backdrop BG: Can be an Image/Color/Gradient\"       rgba(0, 0, 0, 0.85)
+ * @var select              backdropposition_s      \"Backdrop BG Position\"                  [\"center*\", \"top\", \"right\", \"bottom\", \"left\"]
+ * @var select              backdropsize_s          \"Backdrop BG Size\"                  [\"cover*\", \"contain\", \"auto\"]
+ * @var range               backdropblur_s          \"Backdrop BG Blur\"                  [0, 0, 100, 1]
+ * @var text                textbrightest_s         \"Text Color 1: [default] = 255, 255, 255\"       $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B
+ * @var text                textbrighter_s          \"Text Color 2: [default] = 222, 222, 222\"       $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B
+ * @var text                textbright_s            \"Text Color 3: [default] = 200, 200, 200\"       $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B
+ * @var text                textdark_s          \"Text Color 4: [default] = 160, 160, 160\"       $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B
+ * @var text                textdarker_s            \"Text Color 5: [default] = 125, 125, 125\"       $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B
+ * @var text                textdarkest_s           \"Text Color 6: [default] = 90, 90, 90\"          $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B
+ */
+
+/* To change stuff like the colors, transparency and background image, change the variables inside the root {}, do NOT change the @import url() */
+
+@import url(https://mwittrien.github.io/BetterDiscordAddons/Themes/BasicBackground/BasicBackground.css);
+
+:root {
+    --transparencycolor:        0, 0, 0;            /* default: 0, 0, 0                                                         */
+    --transparencyalpha:        0;              /* default: 0.15                (general darkness of the app)                               */
+    --bordercolor:          0, 0, 0;            /* default: 0, 0, 0             (color of most borders/dividers)                            */
+    --messagetransparency:      0.0;                /* default: 0.5                 (additional shadows behind messages, set to 0 to remove boxes)              */
+    --guildchanneltransparency: 0;              /* default: 0.15                (additional darkness for guild/channel list)                        */
+    --chatinputtransparency:    0.0;                /* default: 0.0                 (additional darkness for chat input container)                      */
+    --memberlisttransparency:   0.0;                /* default: 0.0                 (additional darkness for member list)                           */
+    --accentcolor:          $WAL_ACC_R, $WAL_ACC_G, $WAL_ACC_B;         /* default: 190, 78, 180            (RGB-format - blurple: 88, 101, 242 bd-blue: 58, 113, 193)              */
+    
+    --settingsicons:        1;              /* Use Settings Icons in User Settings: 1 = yes, 0 = no                                         */
+    --font:             \"JetBrainsMonoNL Nerd Font Mono\", \"gg sans\", \"Noto Sans\";       /* font used in most places                                                     */
+    --textshadow:           transparent;            /* default: transparent             (textshadow for text ontop of accentcolor nodes, ONLY accepts a color, no px)       */
+    
+    --background:           rgba($WAL_BG_R, $WAL_BG_G, $WAL_BG_B, 0.4); /* general background image                 */
+    --backgroundposition:       center;             /* default: center              (position of background - values: [center/top/right/bottom/left])           */
+    --backgroundsize:       cover;              /* default: cover               (sizefit of background - values: [cover/contain/auto])                  */
+    --backgroundblur:       0;              /* default: 0                   (blur in px, only works when --background is set to an image)               */
+    
+    --popout:           var(--background);      /* default: var(--background)           (change to use another background/color for modals/popouts)             */
+    --popoutposition:       var(--backgroundposition);  /* default: center              (position of popout - values: [center/top/right/bottom/left])               */
+    --popoutsize:           var(--backgroundsize);      /* default: cover               (sizefit of popout - values: [cover/contain/auto])                  */
+    --popoutblur:           var(--backgroundblur);      /* default: 0                   (blur in px, only works when --popout is set to an image)               */
+    
+    --backdrop:         rgba(0, 0, 0, 0.85);        /* default: rgba(0, 0, 0, 0.85)         (change to use another background/color for backdrops)                  */
+    --backdropposition:     center;             /* default: center              (position of backdrop - values: [center/top/right/bottom/left])             */
+    --backdropsize:         cover;              /* default: cover               (sizefit of backdrop - values: [cover/contain/auto])                    */
+    --backdropblur:         0;              /* default: 0                   (blur in px, only works when --backdrop is set to an image)             */
+    
+    --textbrightest:        $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B;          /* default: 255, 255, 255           (text color for the brightest texts)                            */
+    --textbrighter:         $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B;          /* default: 222, 222, 222           (text color for brighter texts)                             */
+    --textbright:           $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B;          /* default: 200, 200, 200           (text color for bright texts)                               */
+    --textdark:             $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B;          /* default: 160, 160, 160           (text color for dark texts)                             */
+    --textdarker:           $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B;          /* default: 125, 125, 125           (text color for darker texts)                               */
+    --textdarkest:          $WAL_TXT_R, $WAL_TXT_G, $WAL_TXT_B;         /* default: 90, 90, 90              (text color for the darkest texts)                          */
+    
+    --version1_0_5:         none;               /* DO NOT CHANGE THIS VARIABLE , USED TO HIDE UPDATE NOTICE                 */
+    
+    --linkcolor:    34, 121, 192;
+}" > /home/tom/.config/vesktop/themes/BasicBackground.theme.css

@@ -220,7 +220,7 @@
     "custom/power": {
     "format": "󰐥",
     "tooltip": false,
-    "on-click": "bash /home/tom/scripts/shutdown.bsh",
+    "on-click": "bash /home/tom/.config/scripts/shutdown.bsh",
     "menu": "on-click-right",
     "menu-file": "$HOME/.config/waybar/power_menu.xml",
     "menu-actions": {

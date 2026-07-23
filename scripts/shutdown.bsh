@@ -1,0 +1,63 @@
+#!/bin/bash
+
+close_windows() {
+    export HYPRLAND_INSTANCE_SIGNATURE=$(ls -1 /run/user/1000/hypr/ | head -n 1)
+    hyprctl clients -j | jq -r '.[].address' | while read -r addr; do 
+        hyprctl dispatch closewindow address:"$addr"
+    done
+    sleep 1
+}
+
+OPTIONS="Shutdown\nReboot\nCancel"
+
+SELECTION=$(echo -e "$OPTIONS" | rofi -dmenu -i \
+    -p "Power" \
+    -mesg "Choose a power option." \
+    -u 0 -a 1 \
+    -hover-select \
+    -me-select-entry '' \
+    -me-accept-entry 'MousePrimary' \
+    -theme-str '
+        * { font: "Inter 10"; background-color: transparent; }
+        window { width: 600px; background-color: #00000032; border: 1px; border-color: #ffffff0d; border-radius: 15px; padding: 20px; location: center; anchor: center; }
+        mainbox { children: [ message, listview ]; border: 0px; }
+        message { margin: 0 0 15px 0; border: 0px; }
+        textbox { horizontal-align: 0.5; text-color: #ffffff; }
+        listview { columns: 3; lines: 1; spacing: 15px; border: 0px; scrollbar: false; fixed-columns: true; }
+        element { height: 30px; border-radius: 15px; border: 1px; background-color: transparent; }
+        element-text { vertical-align: 0.5; horizontal-align: 0.5; }
+
+        /* --- Shutdown (Red / Urgent) --- */
+        element normal urgent { border-color: #fb4934; background-color: transparent; }
+        element alternate urgent { border-color: #fb4934; background-color: transparent; }
+        element-text urgent { text-color: #fb4934; }
+        
+        element selected urgent { background-color: #fb493433; border-color: #fb4934; }
+        element-text selected urgent { text-color: #ffffff; }
+
+        /* --- Reboot (Yellow / Active) --- */
+        element normal active { border-color: #fabd2f; background-color: transparent; }
+        element alternate active { border-color: #fabd2f; background-color: transparent; }
+        element-text active { text-color: #fabd2f; }
+        
+        element selected active { background-color: #fabd2f33; border-color: #fabd2f; }
+        element-text selected active { text-color: #ffffff; }
+
+        /* --- Cancel (Normal) --- */
+        element normal normal { background-color: transparent; border-color: #ffffff0d; }
+        element alternate normal { background-color: transparent; border-color: #ffffff0d; }
+        element-text normal normal { text-color: #ffffff; }
+        
+        element selected normal { background-color: #ffffff1a; border-color: #ffffff40; }
+        element-text selected normal { text-color: #ffffff; }
+
+        inputbar { enabled: false; }
+    ')
+
+[[ -z "$SELECTION" ]] && exit 0
+
+case "$SELECTION" in
+    Shutdown) echo '{"msg":{"cmd":"turn","data":{"value":0}}}' | socat - UDP4-DATAGRAM:192.168.50.120:4003; close_windows; systemctl poweroff;;
+    Reboot) close_windows; systemctl reboot ;;
+    *) exit 0 ;;
+esac
