@@ -175,6 +175,15 @@ echo "{\"msg\":{\"cmd\":\"colorwc\",\"data\":{\"color\":{\"r\":$R,\"g\":$G,\"b\"
 
 wal -i "$FULL_PATH"
 
+if [ -f "$HOME/.cache/wal/kdeglobals" ]; then
+    # Overwrite KDE global color settings
+    cat "$HOME/.cache/wal/kdeglobals" >> "$HOME/.config/kdeglobals"
+    
+    # Send a DBus refresh signal so open Qt/KDE apps (like Dolphin) re-render immediately
+    qdbus org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null
+    dbus-send --type=method_call --dest=org.kde.KGlobalSettings /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 2>/dev/null
+fi
+
 # 3. Read generated colors from Pywal cache
 WAL_COLORS="/home/tom/.cache/wal/colors"
 
@@ -289,3 +298,18 @@ echo "/**
     
     --linkcolor:    34, 121, 192;
 }" > /home/tom/.config/vesktop/themes/BasicBackground.theme.css
+
+# ==========================================
+# Update Spicetify (Spotify) Theme
+# ==========================================
+if pgrep -x "spotify" > /dev/null; then
+    # Inject directly into running Spotify session
+    spicetify eval "window.HazyAPI?.setBackgroundImage('file://$FULL_PATH'); window.HazyAPI?.setAccentColor('#$SAT_HEX');"
+else
+    # Save to Spicetify storage so it loads when Spotify opens
+    python3 -c "
+import urllib.parse
+path = 'file://' + urllib.parse.quote('$FULL_PATH')
+print('Spotify is closed. Background set for next launch.')
+"
+fi

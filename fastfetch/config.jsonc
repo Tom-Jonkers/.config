@@ -1,5 +1,11 @@
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
+  "display": {
+    "separator": "",
+    "key": {
+      "width": 12
+    }
+  },
   "modules": [
     "title",
     "break",
@@ -13,7 +19,18 @@
     "break",
     "break",
     "packages",
-    "disk",
+    {
+      "type": "disk",
+      "key": "Disk",
+      "folders": "/",
+      "format": "{size-used} / {size-total} ({size-percentage})"
+    },
+    {
+      "type": "disk",
+      "key": "Storage",
+      "folders": "/home/tom/storage",
+      "format": "{size-used} / {size-total} ({size-percentage})"
+    },
     "break",
     "break",
     "break",
