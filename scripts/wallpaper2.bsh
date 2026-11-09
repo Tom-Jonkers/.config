@@ -143,8 +143,6 @@ for i, (center, count, (h, s, v)) in enumerate(zip(centers, counts, hsv)):
         scores.append(0); continue
     freq = count / total
     freq_score = freq * (1 - freq)
-    is_warm = (h <= 0.18 or h >= 0.85)
-    warmth = 2.0 if is_warm else 0.7
     other_mask = np.arange(len(centers)) != i
     other_centers = centers[other_mask]
     other_counts = counts[other_mask]
@@ -152,7 +150,7 @@ for i, (center, count, (h, s, v)) in enumerate(zip(centers, counts, hsv)):
     contrast = np.linalg.norm(center - weighted_other) / 441.0
     whiteness = (1 - s) * v
     white_penalty = 1.0 - (whiteness * 0.8)
-    score = (s ** 2) * (v ** 0.5) * (contrast ** 1.2) * (freq_score ** 0.4) * warmth * white_penalty
+    score = (s ** 2) * (v ** 0.5) * (contrast ** 1.2) * (freq_score ** 0.4) * white_penalty
     scores.append(score)
 best = centers[np.argmax(scores)].astype(int)
 raw_hex = '{:02x}{:02x}{:02x}'.format(*best)
@@ -167,6 +165,9 @@ echo "Govee (Raw): $RAW_HEX | Peripherals (Sat): $SAT_HEX"
 # 1. Use the SATURATED color for Razer and Glorious (as it was before)
 razer-cli -e static -c $SAT_HEX
 gloriousctl --set-effect single --set-colors $SAT_HEX
+
+# Save active color for the running visualizer process to pick up automatically
+echo "$RAW_HEX $SAT_HEX" > /home/tom/.config/scripts/vis_color.txt
 
 # 2. Use the REGULAR color for Govee
 HEX=$RAW_HEX; \
@@ -299,17 +300,3 @@ echo "/**
     --linkcolor:    34, 121, 192;
 }" > /home/tom/.config/vesktop/themes/BasicBackground.theme.css
 
-# ==========================================
-# Update Spicetify (Spotify) Theme
-# ==========================================
-if pgrep -x "spotify" > /dev/null; then
-    # Inject directly into running Spotify session
-    spicetify eval "window.HazyAPI?.setBackgroundImage('file://$FULL_PATH'); window.HazyAPI?.setAccentColor('#$SAT_HEX');"
-else
-    # Save to Spicetify storage so it loads when Spotify opens
-    python3 -c "
-import urllib.parse
-path = 'file://' + urllib.parse.quote('$FULL_PATH')
-print('Spotify is closed. Background set for next launch.')
-"
-fi

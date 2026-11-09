@@ -12,6 +12,7 @@
     "modules-left": [
         // "wlr/taskbar",
         "hyprland/workspaces",
+        "hyprland/scratchpad",
         //"hyprland/submap",
         //"custom/media"
         "tray",

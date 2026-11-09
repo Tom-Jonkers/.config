@@ -279,10 +279,14 @@ hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize())
 
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true, repeating = true })
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true, repeating = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
+    { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),
+    { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+    { locked = true, repeating = true })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
+    { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
 
@@ -395,26 +399,26 @@ hl.workspace_rule({
 })
 
 hl.layer_rule({
-    match = { namespace = "match:namespace waybar" },
+    match = { namespace = "waybar" },
     blur = true,
     ignore_alpha = 0.0,
     xray = true
 })
 
 hl.layer_rule({
-    match = { namespace = "match:namespace wofi" },
+    match = { namespace = "wofi" },
     blur = true,
     ignore_alpha = 0.0,
 })
 
 hl.layer_rule({
-    match = { namespace = "match:namespace notifications" },
+    match = { namespace = "notifications" },
     blur = true,
     ignore_alpha = 0.0,
 })
 
 hl.layer_rule({
-    match = { namespace = "match:namespace rofi" },
+    match = { namespace = "rofi" },
     blur = true,
     ignore_alpha = 0.0,
 })
@@ -504,7 +508,7 @@ hl.config({
     },
     -- https://wiki.hypr.land/Configuring/Variables/#misc
     misc = {
-        force_default_wallpaper = 1, -- Set to 0 or 1 to disable the anime mascot wallpapers
+        force_default_wallpaper = 1,  -- Set to 0 or 1 to disable the anime mascot wallpapers
         disable_hyprland_logo = true, -- If true disables the random hyprland logo / anime girl background. :(
         middle_click_paste = false,
     },
@@ -559,7 +563,9 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(terminal)
     hl.exec_cmd("waybar")
     hl.exec_cmd("hyprpaper")
+    hl.exec_cmd("hyprsunset")
+    hl.exec_cmd("sleep 3 && /home/tom/sd-vis/venv/bin/python /home/tom/.config/scripts/sd_vis.py")
     hl.exec_cmd("sleep 2 && xrandr --output DP-3 --primary")
-    hl.exec_cmd("sleep 2 && echo '{\"msg\":{\"cmd\":\"turn\",\"data\":{\"value\":1}}}' | socat - UDP4-DATAGRAM:192.168.50.120:4003")
+    hl.exec_cmd(
+        "sleep 2 && echo '{\"msg\":{\"cmd\":\"turn\",\"data\":{\"value\":1}}}' | socat - UDP4-DATAGRAM:192.168.50.120:4003")
 end)
-
