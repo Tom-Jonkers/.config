@@ -319,12 +319,30 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    name = "unity-no-follow-mouse",
+    match = {
+        class = "^(Unity|Unityhub-unity-editor-.*)$",
+    },
+    -- Unity closes its popups when they lose focus, so hovering the editor must not steal it
+    no_follow_mouse = true,
+})
+
+hl.window_rule({
     name = "move-hyprland-run",
     match = {
         class = "hyprland-run",
     },
     move = "20 monitor_h-120",
     float = true,
+})
+
+-- YARG runs windowed so XWayland maps clicks against its own window, not the primary monitor
+hl.window_rule({
+    name = "yarg-fullscreen",
+    match = {
+        class = "^(YARG\\.x86_64)$",
+    },
+    fullscreen = true,
 })
 
 hl.window_rule({
